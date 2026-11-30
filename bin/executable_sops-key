@@ -1,0 +1,262 @@
+#!/bin/sh
+# Manage sops age identities in the platform key store.
+#
+# Run `sops-key --help` for usage and the environment variables that control it.
+#
+#   Linux : Secret Service via secret-tool
+#   macOS : 1Password CLI (op)
+set -eu
+
+self=sops-key
+
+usage() {
+    cat <<EOF
+usage: $self get <recipient>
+       $self import <identity-file>
+       $self ls
+       $self test <recipient>
+       $self rm <recipient>
+       $self backend
+
+environment:
+  SOPS_KEY_BACKEND   secret-tool (Linux) or op (macOS); default by OS
+  SOPS_KEY_OP_VAULT  1Password vault (default: Private)
+  SOPS_KEY_OP_FIELD  1Password item field (default: password)
+EOF
+}
+
+detect_backend() {
+    if [ -n "${SOPS_KEY_BACKEND:-}" ]; then
+        backend=$SOPS_KEY_BACKEND
+    else
+        case $(uname -s) in
+            Linux) backend=secret-tool ;;
+            Darwin) backend=op ;;
+            *)
+                echo "$self: unsupported OS: $(uname -s)" >&2
+                exit 1
+                ;;
+        esac
+    fi
+
+    case $backend in
+        secret-tool)
+            command -v secret-tool >/dev/null 2>&1 || {
+                echo "$self: secret-tool not found (Linux backend). Install libsecret." >&2
+                exit 1
+            }
+            ;;
+        op)
+            command -v op >/dev/null 2>&1 || {
+                echo "$self: op not found (macOS backend). Install the 1Password CLI." >&2
+                exit 1
+            }
+            ;;
+        *)
+            echo "$self: unknown SOPS_KEY_BACKEND: $backend" >&2
+            exit 1
+            ;;
+    esac
+}
+
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256
+    else
+        echo "$self: no sha256 tool (sha256sum or shasum)" >&2
+        return 1
+    fi
+}
+
+normalize_recipient() {
+    case $1 in
+        ssh-*|sk-ssh-*)
+            printf '%s' "$1" | cut -d' ' -f1-2
+            ;;
+        *)
+            printf '%s' "$1"
+            ;;
+    esac
+}
+
+item_title() {
+    r=$(normalize_recipient "$1")
+    case $r in
+        age1*)
+            printf 'sops-age-%s\n' "$r"
+            ;;
+        *)
+            h=$(printf '%s' "$r" | sha256 | cut -c1-16)
+            printf 'sops-age-ssh-%s\n' "$h"
+            ;;
+    esac
+}
+
+backend_get() {
+    r=$(normalize_recipient "$1")
+    case $backend in
+        secret-tool)
+            secret-tool lookup service sops-age recipient "$r"
+            ;;
+        op)
+            title=$(item_title "$r")
+            op read "op://${SOPS_KEY_OP_VAULT:-Private}/$title/${SOPS_KEY_OP_FIELD:-password}"
+            ;;
+    esac
+}
+
+backend_put() {
+    r=$(normalize_recipient "$1")
+    case $backend in
+        secret-tool)
+            secret-tool store --label "sops age $r" service sops-age recipient "$r"
+            ;;
+        op)
+            title=$(item_title "$r")
+            vault=${SOPS_KEY_OP_VAULT:-Private}
+            identity=$(cat)
+
+            if command -v jq >/dev/null 2>&1; then
+                value=$(printf '%s' "$identity" | jq -Rs .)
+            else
+                lines=$(printf '%s' "$identity" | wc -l | tr -d ' ')
+                if [ "$lines" -gt 0 ]; then
+                    echo "$self: install jq to import multiline (SSH) keys with the op backend" >&2
+                    return 1
+                fi
+                esc=$(printf '%s' "$identity" | sed 's/\\/\\\\/g; s/"/\\"/g')
+                value="\"$esc\""
+            fi
+
+            json=$(printf '{"title":"%s","category":"PASSWORD","fields":[{"id":"password","type":"CONCEALED","purpose":"PASSWORD","label":"password","value":%s}]}' "$title" "$value")
+
+            if op item get "$title" --vault "$vault" >/dev/null 2>&1; then
+                op item delete "$title" --vault "$vault" --archive >/dev/null
+            fi
+            printf '%s' "$json" | op item create --vault "$vault" - >/dev/null
+            ;;
+    esac
+}
+
+backend_ls() {
+    case $backend in
+        secret-tool)
+            # The label is "sops age <recipient>"; attributes go to stderr,
+            # labels to stdout, so parse the label stream only.
+            secret-tool search --all service sops-age 2>/dev/null |
+                sed -n 's/^label = sops age //p' | sort
+            ;;
+        op)
+            if ! command -v jq >/dev/null 2>&1; then
+                echo "$self: install jq to list the op backend" >&2
+                return 1
+            fi
+            op item list --categories Password --vault "${SOPS_KEY_OP_VAULT:-Private}" --format json |
+                jq -r '.[].title | select(startswith("sops-age-"))' |
+                sed 's/^sops-age-//' | sort
+            ;;
+    esac
+}
+
+backend_rm() {
+    r=$(normalize_recipient "$1")
+    case $backend in
+        secret-tool)
+            secret-tool clear service sops-age recipient "$r"
+            ;;
+        op)
+            title=$(item_title "$r")
+            op item delete "$title" --vault "${SOPS_KEY_OP_VAULT:-Private}" --archive >/dev/null
+            ;;
+    esac
+}
+
+case ${1:-} in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+esac
+
+[ $# -ge 1 ] || { usage >&2; exit 2; }
+cmd=$1
+shift
+
+case $cmd in
+    get|import|ls|test|rm|backend) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+detect_backend
+
+case $cmd in
+    get)
+        [ $# -eq 1 ] || { usage >&2; exit 2; }
+        backend_get "$1" || {
+            echo "$self: no entry for recipient $1 ($backend)" >&2
+            exit 1
+        }
+        ;;
+    import)
+        [ $# -eq 1 ] || { usage >&2; exit 2; }
+        file=$1
+        count=0
+        if grep -qE '^AGE-SECRET-KEY(-PQ)?-1' "$file"; then
+            while IFS= read -r line; do
+                case $line in
+                    AGE-SECRET-KEY-1*|AGE-SECRET-KEY-PQ-1*)
+                        r=$(printf '%s\n' "$line" | age-keygen -y)
+                        printf '%s\n' "$line" | backend_put "$r"
+                        printf 'RECIPIENT=%s\n' "$r"
+                        count=$((count + 1))
+                        ;;
+                esac
+            done < "$file"
+        elif r=$(ssh-keygen -y -P '' -f "$file" 2>/dev/null); then
+            r=$(printf '%s' "$r" | cut -d' ' -f1-2)
+            backend_put "$r" < "$file"
+            printf 'RECIPIENT=%s\n' "$r"
+            count=1
+        else
+            echo "$self: no age or ssh identity found in $file" >&2
+            exit 1
+        fi
+        [ "$count" -gt 0 ] || { echo "$self: nothing imported" >&2; exit 1; }
+        ;;
+    ls)
+        [ $# -eq 0 ] || { usage >&2; exit 2; }
+        backend_ls
+        ;;
+    test)
+        [ $# -eq 1 ] || { usage >&2; exit 2; }
+        r=$(normalize_recipient "$1")
+        key=$(backend_get "$r") || {
+            echo "$self: no entry for recipient $r ($backend)" >&2
+            exit 1
+        }
+        case $r in
+            age1*)
+                got=$(printf '%s\n' "$key" | age-keygen -y)
+                if [ "$got" = "$r" ]; then
+                    echo "OK $r"
+                else
+                    echo "$self: stored identity does not match $r" >&2
+                    exit 1
+                fi
+                ;;
+            *)
+                [ -n "$key" ] && echo "OK $r"
+                ;;
+        esac
+        ;;
+    rm)
+        [ $# -eq 1 ] || { usage >&2; exit 2; }
+        backend_rm "$1"
+        echo "removed $1"
+        ;;
+    backend)
+        echo "$backend"
+        ;;
+esac

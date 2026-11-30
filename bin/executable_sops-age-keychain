@@ -1,0 +1,17 @@
+#!/bin/sh
+# SOPS_AGE_KEY_CMD / SOPS_AGE_SSH_PRIVATE_KEY_CMD helper.
+#
+# sops calls this once per recipient with SOPS_AGE_RECIPIENT set. The actual
+# lookup is delegated to `sops-key get`, which selects secret-tool or op by
+# platform.
+#
+# Both scripts live in the same directory (~/bin).
+set -u
+
+recipient=${SOPS_AGE_RECIPIENT:-}
+if [ -z "$recipient" ]; then
+    echo "sops-age-keychain: SOPS_AGE_RECIPIENT is not set" >&2
+    exit 1
+fi
+
+exec "$(dirname "$0")/sops-key" get "$recipient"

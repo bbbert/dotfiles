@@ -1,0 +1,91 @@
+# ~/.bashrc: executed by bash(1) for non-login shells.
+# vim: set ft=sh:
+
+# If not running interactively, don't do anything.
+case $- in
+  *i*) ;;
+    *) return;;
+esac
+
+
+### History
+
+HISTCONTROL=ignoreboth
+shopt -s histappend
+HISTSIZE=4096
+HISTFILESIZE=32768
+
+
+### Miscellaneous
+
+shopt -s checkwinsize
+shopt -s no_empty_cmd_completion
+
+[ -x /usr/bin/lesspipe ] && eval "$(SHELL=/bin/sh lesspipe)"
+
+export BASH_SILENCE_DEPRECATION_WARNING=1
+
+
+### Shared shell configuration
+
+_shell_dir="$HOME/.config/shell"
+[ -r "$_shell_dir/lib.sh" ]    && . "$_shell_dir/lib.sh"
+[ -r "$_shell_dir/env.sh" ]    && . "$_shell_dir/env.sh"
+[ -r "$_shell_dir/colors.sh" ] && . "$_shell_dir/colors.sh"
+[ -r "$_shell_dir/aliases.sh" ] && . "$_shell_dir/aliases.sh"
+[ -r "$_shell_dir/tools.sh" ]  && . "$_shell_dir/tools.sh"
+
+
+### Machine-local configuration, early phase
+#
+# Early files can set DISABLE_PYENV_HOOK, DISABLE_NVM_HOOK, NVM_HOOK_MODE,
+# DISABLE_GRC, and other variables that the managed modules read below.
+
+[ -f "$HOME/.shellrc.local" ] && . "$HOME/.shellrc.local"
+[ -f "$HOME/.bashrc.local" ]  && . "$HOME/.bashrc.local"
+
+
+### Colourised command wrappers
+
+[ -r "$_shell_dir/grc.sh" ]      && . "$_shell_dir/grc.sh"
+[ -r "$_shell_dir/bash/grc.sh" ] && . "$_shell_dir/bash/grc.sh"
+
+
+### Prompt
+
+[ -r "$_shell_dir/bash/prompt.sh" ] && . "$_shell_dir/bash/prompt.sh"
+
+
+### Completion
+
+[ -r "$_shell_dir/bash/completion.sh" ] && . "$_shell_dir/bash/completion.sh"
+[ -r "$_shell_dir/bash/fzf.sh" ]        && . "$_shell_dir/bash/fzf.sh"
+
+
+### Toolchain fragments
+
+# Shared chpwd plumbing for the pyenv and nvm fragments.
+[ -r "$_shell_dir/bash/chpwd.sh" ] && . "$_shell_dir/bash/chpwd.sh"
+
+if [ -z "${DISABLE_PYENV_HOOK:-}" ]; then
+  if command -v pyenv >/dev/null 2>&1 || [ -d "$HOME/.pyenv" ]; then
+    [ -r "$_shell_dir/bash/pyenv.sh" ] && . "$_shell_dir/bash/pyenv.sh"
+  fi
+fi
+
+if [ -z "${DISABLE_NVM_HOOK:-}" ]; then
+  if [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ] || [ -s /usr/share/nvm/nvm.sh ]; then
+    [ -r "$_shell_dir/bash/nvm.sh" ] && . "$_shell_dir/bash/nvm.sh"
+  fi
+fi
+
+
+### Machine-local configuration, late phase
+#
+# Late files can override managed aliases, functions, and prompt helpers.
+
+[ -f "$HOME/.shellrc.local.after" ] && . "$HOME/.shellrc.local.after"
+[ -f "$HOME/.bashrc.local.after" ]  && . "$HOME/.bashrc.local.after"
+
+unset _shell_dir
+:

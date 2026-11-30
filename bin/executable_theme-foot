@@ -1,0 +1,51 @@
+#!/bin/sh
+# Push the active tinty palette into running foot terminals.
+#
+# foot has no config reload or remote-control socket for colours. It does honour
+# the OSC 4/10/11 palette escapes, and a pty slave accepts writes from any
+# process as terminal output, so recolour each foot window by writing the
+# palette to its child's tty.
+set -eu
+
+[ "$(uname -s)" = Linux ] || exit 0
+
+config_dir=${XDG_CONFIG_HOME:-$HOME/.config}
+theme=$config_dir/shell/theme.sh
+[ -r "$theme" ] || exit 0
+
+command -v foot >/dev/null 2>&1 || exit 0
+command -v pgrep >/dev/null 2>&1 || exit 0
+
+foot_pids=$(pgrep -u "$(id -u)" -x foot 2>/dev/null) || exit 0
+[ -n "$foot_pids" ] || exit 0
+
+ttys=
+for pid in $foot_pids; do
+    for tty in $(ps -o tty= --ppid "$pid" 2>/dev/null || true); do
+        [ "$tty" = "?" ] && continue
+        case $tty in
+            /dev/*) dev=$tty ;;
+            *)      dev=/dev/$tty ;;
+        esac
+        [ -w "$dev" ] || continue
+        case " $ttys " in
+            *" $dev "*) ;;
+            *) ttys="$ttys $dev" ;;
+        esac
+    done
+done
+
+[ -n "$ttys" ] || exit 0
+
+for dev in $ttys; do
+    # A subshell keeps tinted-shell's exports from leaking between terminals.
+    (
+        TTY=$dev
+        TERM=foot
+        unset TMUX
+        export TTY TERM
+        set +u
+        . "$theme"
+        set -u
+    )
+done

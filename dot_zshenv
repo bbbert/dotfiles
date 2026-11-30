@@ -1,0 +1,9 @@
+# Environment shared by every zsh process.
+# Interactive configuration lives in ~/.zshrc.
+
+typeset -U path PATH
+
+_shell_dir="$HOME/.config/shell"
+[ -r "$_shell_dir/lib.sh" ] && . "$_shell_dir/lib.sh"
+[ -r "$_shell_dir/env.sh" ] && . "$_shell_dir/env.sh"
+unset _shell_dir

@@ -1,0 +1,36 @@
+#!/bin/sh
+# Fill empty colour fields in the generated tinted-tmux theme and reload tmux.
+#
+# tinted-tmux's tinted8 template references ui.border/ui.accent, which the
+# tinted8 schemes do not define, so it emits literal "fg=#" and "#" values.
+set -eu
+
+config_dir=${XDG_CONFIG_HOME:-$HOME/.config}
+theme_file=$config_dir/tmux/theme.conf
+shell_theme=$config_dir/shell/theme.sh
+palette=$config_dir/shell/theme-palette.sh
+
+if [ -r "$theme_file" ] && [ -r "$shell_theme" ] && [ -r "$palette" ]; then
+    . "$palette"
+    set +u
+    _theme_load_palette "$shell_theme"
+    set -u
+
+    border=${THEME_MUTED:-}
+    accent=${THEME_CYAN:-}
+
+    if [ -n "$border" ] && [ -n "$accent" ]; then
+        tmp=$theme_file.tmp
+        sed \
+            -e "s/pane-active-border-style \"fg=#\"/pane-active-border-style \"fg=#${accent}\"/" \
+            -e "s/pane-border-style \"fg=#\"/pane-border-style \"fg=#${border}\"/" \
+            -e "s/fg=#\"/fg=#${border}\"/g" \
+            -e "s/fg=#,/fg=#${border},/g" \
+            -e "s/\"#\"/\"#${accent}\"/g" \
+            "$theme_file" > "$tmp"
+        mv "$tmp" "$theme_file"
+    fi
+fi
+
+command -v tmux >/dev/null 2>&1 || exit 0
+tmux info >/dev/null 2>&1 && tmux source-file -q ~/.tmux.conf || true

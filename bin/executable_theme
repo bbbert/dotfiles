@@ -1,0 +1,99 @@
+#!/bin/sh
+# Switch the colour scheme used by the terminals, tmux, shells, Vim, and Neovim.
+#
+# This is a thin wrapper around tinty. The generated palette files and the
+# list of themed applications live in ~/.config/tinted-theming/tinty/config.toml.
+set -eu
+
+self=theme
+data_dir=${XDG_DATA_HOME:-$HOME/.local/share}/tinted-theming/tinty
+
+usage() {
+    cat <<EOF
+usage: $self                 pick a scheme with fzf
+       $self <scheme>        apply a scheme, e.g. nord or base16-nord
+       $self next            cycle the curated "popular" ring
+       $self current         print the active scheme
+       $self list            list available schemes
+       $self sync            fetch/update schemes and templates
+       $self init            re-apply the last scheme
+
+Common schemes: nord, catppuccin-mocha, catppuccin-macchiato,
+gruvbox-dark-medium, gruvbox-dark-soft, oceanicnext.
+
+Prompts refresh on the next prompt. tmux, kitty, foot, and Neovim update on
+their own.
+EOF
+}
+
+case ${1:-} in
+    -h|--help|help)
+        usage
+        exit 0
+        ;;
+esac
+
+if ! command -v tinty >/dev/null 2>&1; then
+    cat >&2 <<EOF
+$self: tinty is not installed.
+
+Install it with one of:
+  brew tap tinted-theming/tinted && brew install tinty
+  cargo install tinty
+
+Then run: $self sync
+EOF
+    exit 1
+fi
+
+# tinty < 0.35.0 doesn't create write-to-file parent dirs (tinty#193); remove
+# once the Homebrew tap ships 0.35.0.
+mkdir -p "$HOME/.config/tmux" "$HOME/.vim/colors"
+
+# tinty needs an explicit sync the first time (and after config edits).
+if [ "${1:-pick}" != sync ] &&
+    [ ! -d "$data_dir/repos" ] && [ ! -d "$data_dir/scheme-repos" ]; then
+    tinty sync
+fi
+
+apply_scheme() {
+    case $1 in
+        base16-*|base24-*|tinted8-*) tinty apply "$1" ;;
+        *)                           tinty apply "base16-$1" ;;
+    esac
+    printf '%s: %s\n' "$self" "$(tinty current)"
+}
+
+case ${1:-pick} in
+    pick)
+        if command -v fzf >/dev/null 2>&1; then
+            scheme=$(tinty list | fzf --prompt='theme> ' --height=60%) || exit 0
+            [ -n "$scheme" ] || exit 0
+            apply_scheme "$scheme"
+        else
+            tinty list
+            printf 'scheme: '
+            IFS= read -r scheme || exit 0
+            [ -n "$scheme" ] && apply_scheme "$scheme"
+        fi
+        ;;
+    next|cycle)
+        tinty cycle --ring popular
+        printf '%s: %s\n' "$self" "$(tinty current)"
+        ;;
+    current)
+        tinty current
+        ;;
+    list)
+        tinty list
+        ;;
+    sync)
+        tinty sync
+        ;;
+    init)
+        tinty init
+        ;;
+    *)
+        apply_scheme "$1"
+        ;;
+esac

@@ -1,0 +1,88 @@
+# Interactive zsh configuration. Mirrors ~/.bashrc.
+# vim: set ft=zsh:
+
+### History
+
+HISTFILE=~/.zsh_history
+HISTSIZE=4096
+SAVEHIST=32768
+setopt hist_ignore_dups hist_ignore_space inc_append_history share_history
+
+
+### Miscellaneous
+
+# zsh picks the vi keymap when $VISUAL or $EDITOR contains "vi"; match bash.
+bindkey -e
+
+[ -x /usr/bin/lesspipe ] && eval "$(SHELL=/bin/sh lesspipe)"
+
+
+### Shared shell configuration
+
+_shell_dir="$HOME/.config/shell"
+[ -r "$_shell_dir/lib.sh" ]     && . "$_shell_dir/lib.sh"
+[ -r "$_shell_dir/env.sh" ]     && . "$_shell_dir/env.sh"
+[ -r "$_shell_dir/colors.sh" ]  && . "$_shell_dir/colors.sh"
+[ -r "$_shell_dir/aliases.sh" ] && . "$_shell_dir/aliases.sh"
+[ -r "$_shell_dir/tools.sh" ]   && . "$_shell_dir/tools.sh"
+
+
+### Machine-local configuration, early phase
+#
+# Early files can set DISABLE_PYENV_HOOK, DISABLE_NVM_HOOK, NVM_HOOK_MODE,
+# DISABLE_GRC, and other variables that the managed modules read below.
+
+[ -f "$HOME/.shellrc.local" ] && . "$HOME/.shellrc.local"
+[ -f "$HOME/.zshrc.local" ]   && . "$HOME/.zshrc.local"
+
+
+### Colourised command wrappers
+
+[ -r "$_shell_dir/grc.sh" ]     && . "$_shell_dir/grc.sh"
+[ -r "$_shell_dir/zsh/grc.zsh" ] && . "$_shell_dir/zsh/grc.zsh"
+
+
+### Prompt
+
+[ -r "$_shell_dir/zsh/prompt.zsh" ] && . "$_shell_dir/zsh/prompt.zsh"
+
+
+### chpwd helpers
+
+[ -r "$_shell_dir/zsh/chpwd.sh" ] && . "$_shell_dir/zsh/chpwd.sh"
+
+
+### Completion
+
+[ -r "$_shell_dir/zsh/completion.zsh" ] && . "$_shell_dir/zsh/completion.zsh"
+
+
+### Toolchain fragments
+
+if [ -z "${DISABLE_PYENV_HOOK:-}" ]; then
+  if command -v pyenv >/dev/null 2>&1 || [ -d "$HOME/.pyenv" ]; then
+    [ -r "$_shell_dir/zsh/pyenv.zsh" ] && . "$_shell_dir/zsh/pyenv.zsh"
+  fi
+fi
+
+if [ -z "${DISABLE_NVM_HOOK:-}" ]; then
+  if [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ] || [ -s /usr/share/nvm/nvm.sh ]; then
+    [ -r "$_shell_dir/zsh/nvm.zsh" ] && . "$_shell_dir/zsh/nvm.zsh"
+  fi
+fi
+
+
+### Machine-local configuration, late phase
+#
+# Late files can override managed aliases, functions, and prompt helpers.
+
+[ -f "$HOME/.shellrc.local.after" ] && . "$HOME/.shellrc.local.after"
+[ -f "$HOME/.zshrc.local.after" ]   && . "$HOME/.zshrc.local.after"
+
+
+### Line-editor integrations (must load last)
+
+[ -r "$_shell_dir/zsh/plugins.zsh" ] && . "$_shell_dir/zsh/plugins.zsh"
+
+unset _shell_dir
+:

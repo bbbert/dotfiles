@@ -1,0 +1,23 @@
+# Sample shared machine-local configuration, early phase.
+#
+# Copy to ~/.shellrc.local. This file is deliberately unmanaged.
+#
+# Flags read by the managed toolchain modules:
+# DISABLE_PYENV_HOOK=1
+# DISABLE_NVM_HOOK=1
+# NVM_HOOK_MODE=nvmrc
+# DISABLE_GRC=1
+#
+# Add grc wrappers for commands not in the shared list:
+# GRC_EXTRA_COMMANDS="mytool othertool"
+#
+# sops-env and sops-key settings. Export these so child processes see them.
+# See `sops-env --help` and `sops-key --help` for the defaults.
+# export SOPS_ENV_DIR="$HOME/.secrets/env"
+# export SOPS_KEY_BACKEND=secret-tool
+# export SOPS_KEY_OP_VAULT=Private
+# export SOPS_KEY_OP_FIELD=password
+# export SOPS_AGE_KEY_CMD="$HOME/bin/sops-age-keychain"
+#
+# Keep secrets in ~/.shellrc.secrets (mode 600), which this file may source.
+# [ -f "$HOME/.shellrc.secrets" ] && . "$HOME/.shellrc.secrets"

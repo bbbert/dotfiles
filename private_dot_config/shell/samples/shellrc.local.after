@@ -1,0 +1,8 @@
+# Sample shared machine-local configuration, late phase.
+#
+# Copy to ~/.shellrc.local.after. This runs after the managed aliases and
+# toolchain fragments, so it can override them. This file is deliberately
+# unmanaged.
+#
+# Example:
+# alias ll='ls -lah --group-directories-first'

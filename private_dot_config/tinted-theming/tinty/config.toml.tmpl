@@ -1,0 +1,69 @@
+# Theme management, managed by chezmoi.
+#
+# One `tinty apply` writes the active Base16 palette into the generated files
+# that kitty, foot, tmux, the shells, Vim, and Neovim read. Switch schemes with
+# ~/bin/theme (a thin wrapper around tinty) rather than editing this file.
+#
+# Tinty clones the template repositories below on first use, so `theme` may need
+# network access the first time it runs.
+
+shell = "sh -c '{}'"
+default-scheme = "base16-oceanicnext"
+
+# Rebuild LS_COLORS and recolour running foot windows after every apply.
+hooks = [
+  "$HOME/bin/theme-dircolors 2>/dev/null || true",
+  "$HOME/bin/theme-foot 2>/dev/null || true",
+]
+
+# The schemes `theme next` cycles through. `tinty list` has the full set.
+[[rings]]
+name = "popular"
+schemes = [
+  "base16-nord",
+  "base16-catppuccin-mocha",
+  "base16-catppuccin-macchiato",
+  "base16-gruvbox-dark-medium",
+  "base16-gruvbox-dark-soft",
+  "base16-oceanicnext",
+]
+
+[[items]]
+name = "tinted-shell"
+path = "https://github.com/tinted-theming/tinted-shell"
+themes-dir = "scripts"
+write-to-file = ["~/.config/shell/theme.sh"]
+supported-systems = ["base16", "base24", "tinted8"]
+
+[[items]]
+name = "tinted-terminal-kitty"
+path = "https://github.com/tinted-theming/tinted-terminal"
+themes-dir = "themes/kitty"
+write-to-file = ["~/.config/kitty/theme.conf"]
+supported-systems = ["base16", "base24", "tinted8"]
+hook = "pkill -USR1 -x kitty 2>/dev/null || true"
+
+{{ if eq .chezmoi.os "linux" }}
+[[items]]
+name = "tinted-terminal-foot"
+path = "https://github.com/tinted-theming/tinted-terminal"
+themes-dir = "themes/foot"
+write-to-file = ["~/.config/foot/theme.ini"]
+supported-systems = ["base16", "base24", "tinted8"]
+{{ end }}
+
+[[items]]
+name = "tinted-tmux"
+path = "https://github.com/tinted-theming/tinted-tmux"
+themes-dir = "colors"
+write-to-file = ["~/.config/tmux/theme.conf"]
+supported-systems = ["base16", "base24", "tinted8"]
+hook = "$HOME/bin/theme-tmux 2>/dev/null || true"
+
+[[items]]
+name = "base16-vim"
+path = "https://github.com/tinted-theming/base16-vim"
+themes-dir = "colors"
+write-to-file = ["~/.vim/colors/theme.vim"]
+# up-to-date base16-vim has no tinted8 theme files
+supported-systems = ["base16", "base24"]
