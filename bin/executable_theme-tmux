@@ -30,6 +30,11 @@ if [ -r "$theme_file" ] && [ -r "$shell_theme" ] && [ -r "$palette" ]; then
             "$theme_file" > "$tmp"
         mv "$tmp" "$theme_file"
     fi
+
+    # tinted-tmux's base24 template closes the zoom indicator with an extra
+    # brace ("#{?window_zoomed_flag,*Z,}}"), which tmux prints literally.
+    sed -e 's/\*Z,}}/*Z,}/g' "$theme_file" > "$theme_file.tmp"
+    mv "$theme_file.tmp" "$theme_file"
 fi
 
 command -v tmux >/dev/null 2>&1 || exit 0
