@@ -16,7 +16,7 @@ SOPS_AGE_KEY_CMD=${SOPS_AGE_KEY_CMD:-$HOME/bin/sops-age-keychain}
 export SOPS_AGE_KEY_CMD
 
 usage() {
-    cat <<EOF
+  cat <<EOF
 usage: $self edit <name> [sops args...]
        $self cat  <name>
        $self run  <name> <command> [args...]
@@ -32,136 +32,174 @@ EOF
 }
 
 usable_recipients() {
-    # The op backend lists ssh identities by hash, which sops can't encrypt to.
-    "$(dirname "$0")/sops-key" ls | grep -E '^age1|^(sk-)?ssh-[^ ]+ [^ ]+' || true
+  # The op backend lists ssh identities by hash, which sops can't encrypt to.
+  "$(dirname "$0")/sops-key" ls | grep -E '^age1|^(sk-)?ssh-[^ ]+ [^ ]+' || true
 }
 
 choose_recipient() {
-    recipients=$(usable_recipients)
-    [ -n "$recipients" ] || {
-        echo "$self: no usable keys in sops-key ls; run sops-key import <identity-file> first" >&2
-        return 1
-    }
-    count=$(printf '%s\n' "$recipients" | wc -l | tr -d ' ')
-    {
-        echo "$self: no $config; choose a key to encrypt envs with:"
-        printf '%s\n' "$recipients" | awk '{ printf "  %d) %s\n", NR, $0 }'
-        printf 'key [1-%s]: ' "$count"
-    } >&2
-    IFS= read -r choice </dev/tty || return 1
-    case $choice in
-        ''|*[!0-9]*) choice=0 ;;
-    esac
-    [ "$choice" -ge 1 ] && [ "$choice" -le "$count" ] || {
-        echo "$self: invalid choice: $choice" >&2
-        return 1
-    }
-    printf '%s\n' "$recipients" | sed -n "${choice}p"
+  recipients=$(usable_recipients)
+  [ -n "$recipients" ] || {
+    echo "$self: no usable keys in sops-key ls; run sops-key import <identity-file> first" >&2
+    return 1
+  }
+  count=$(printf '%s\n' "$recipients" | wc -l | tr -d ' ')
+  {
+    echo "$self: no $config; choose a key to encrypt envs with:"
+    printf '%s\n' "$recipients" | awk '{ printf "  %d) %s\n", NR, $0 }'
+    printf 'key [1-%s]: ' "$count"
+  } >&2
+  IFS= read -r choice </dev/tty || return 1
+  case $choice in
+  '' | *[!0-9]*) choice=0 ;;
+  esac
+  [ "$choice" -ge 1 ] && [ "$choice" -le "$count" ] || {
+    echo "$self: invalid choice: $choice" >&2
+    return 1
+  }
+  printf '%s\n' "$recipients" | sed -n "${choice}p"
 }
 
 write_config() {
-    printf "creation_rules:\n  - age: '%s'\n" "$1" > "$config"
-    echo "$self: wrote $config" >&2
+  printf "creation_rules:\n  - age: '%s'\n" "$1" >"$config"
+  echo "$self: wrote $config" >&2
 }
 
 # Encrypts the plaintext dotenv on stdin into $file, replacing any existing one.
 encrypt_env() {
-    [ -d "$dir" ] || ( umask 077; mkdir -p "$dir" )
-    wrote_config=0
-    if [ ! -f "$config" ]; then
-        recipient=$(choose_recipient) || return 1
-        write_config "$recipient"
-        wrote_config=1
-    fi
-    tmp=$(mktemp "$dir/.$name.env.XXXXXX")
-    if SOPS_CONFIG=$config sops -e --input-type dotenv --output-type dotenv /dev/stdin > "$tmp"; then
-        mv -f "$tmp" "$file"
-    else
-        rm -f "$tmp"
-        [ "$wrote_config" = 0 ] || rm -f "$config"
-        return 1
-    fi
+  [ -d "$dir" ] || (
+    umask 077
+    mkdir -p "$dir"
+  )
+  wrote_config=0
+  if [ ! -f "$config" ]; then
+    recipient=$(choose_recipient) || return 1
+    write_config "$recipient"
+    wrote_config=1
+  fi
+  tmp=$(mktemp "$dir/.$name.env.XXXXXX")
+  # stdin has no .env name, so point creation-rule matching at the target.
+  if SOPS_CONFIG=$config sops -e --input-type dotenv --output-type dotenv \
+    --filename-override "$file" /dev/stdin >"$tmp"; then
+    mv -f "$tmp" "$file"
+  else
+    rm -f "$tmp"
+    [ "$wrote_config" = 0 ] || rm -f "$config"
+    return 1
+  fi
 }
 
 shell_quote() {
-    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
 
 case ${1:-} in
-    -h|--help)
-        usage
-        exit 0
-        ;;
+-h | --help)
+  usage
+  exit 0
+  ;;
 esac
 
-[ $# -ge 1 ] || { usage >&2; exit 2; }
+[ $# -ge 1 ] || {
+  usage >&2
+  exit 2
+}
 action=$1
 shift
 
 if [ "$action" = ls ]; then
-    [ $# -eq 0 ] || { usage >&2; exit 2; }
-    found=0
-    for f in "$dir"/*.env; do
-        [ -e "$f" ] || continue
-        basename "$f" .env
-        found=1
-    done
-    [ "$found" = 1 ] || echo "$self: no envs in $dir" >&2
-    exit 0
+  [ $# -eq 0 ] || {
+    usage >&2
+    exit 2
+  }
+  found=0
+  for f in "$dir"/*.env; do
+    [ -e "$f" ] || continue
+    basename "$f" .env
+    found=1
+  done
+  [ "$found" = 1 ] || echo "$self: no envs in $dir" >&2
+  exit 0
 fi
 
 case $action in
-    edit|cat|run|import|rm) ;;
-    *) usage >&2; exit 2 ;;
+edit | cat | run | import | rm) ;;
+*)
+  usage >&2
+  exit 2
+  ;;
 esac
 
-[ $# -ge 1 ] || { usage >&2; exit 2; }
+[ $# -ge 1 ] || {
+  usage >&2
+  exit 2
+}
 name=$1
 shift
 file=$dir/$name.env
 
 case $action in
-    cat)
-        [ -f "$file" ] || { echo "$self: $file not found" >&2; exit 1; }
-        [ $# -eq 0 ] || { echo "$self: cat takes no extra arguments" >&2; exit 2; }
-        exec sops -d "$file"
-        ;;
-    run)
-        [ -f "$file" ] || { echo "$self: $file not found" >&2; exit 1; }
-        if [ "${1:-}" = "--" ]; then
-            shift
-        fi
-        [ $# -ge 1 ] || {
-            echo "$self: pass a command and arguments, e.g. $self run $name tofu plan" >&2
-            exit 2
-        }
-        if [ $# -eq 1 ]; then
-            exec sops exec-env "$file" "$1"
-        fi
-        cmd=
-        for arg in "$@"; do
-            cmd="$cmd $(shell_quote "$arg")"
-        done
-        exec sops exec-env "$file" "$cmd"
-        ;;
-    rm)
-        [ $# -eq 0 ] || { usage >&2; exit 2; }
-        [ -f "$file" ] || { echo "$self: $file not found" >&2; exit 1; }
-        rm -f "$file"
-        echo "removed $name"
-        ;;
-    import)
-        [ $# -eq 1 ] || { usage >&2; exit 2; }
-        [ -f "$1" ] || { echo "$self: $1 not found" >&2; exit 1; }
-        encrypt_env < "$1" || exit 1
-        echo "$self: imported $1 as $name" >&2
-        ;;
-    edit)
-        if [ ! -f "$file" ]; then
-            printf 'PLACEHOLDER=change-me\n' | encrypt_env || exit 1
-        fi
-        SOPS_CONFIG=$config
-        export SOPS_CONFIG
-        exec sops "$@" "$file"
-        ;;
+cat)
+  [ -f "$file" ] || {
+    echo "$self: $file not found" >&2
+    exit 1
+  }
+  [ $# -eq 0 ] || {
+    echo "$self: cat takes no extra arguments" >&2
+    exit 2
+  }
+  exec sops -d "$file"
+  ;;
+run)
+  [ -f "$file" ] || {
+    echo "$self: $file not found" >&2
+    exit 1
+  }
+  if [ "${1:-}" = "--" ]; then
+    shift
+  fi
+  [ $# -ge 1 ] || {
+    echo "$self: pass a command and arguments, e.g. $self run $name tofu plan" >&2
+    exit 2
+  }
+  if [ $# -eq 1 ]; then
+    exec sops exec-env "$file" "$1"
+  fi
+  cmd=
+  for arg in "$@"; do
+    cmd="$cmd $(shell_quote "$arg")"
+  done
+  exec sops exec-env "$file" "$cmd"
+  ;;
+rm)
+  [ $# -eq 0 ] || {
+    usage >&2
+    exit 2
+  }
+  [ -f "$file" ] || {
+    echo "$self: $file not found" >&2
+    exit 1
+  }
+  rm -f "$file"
+  echo "removed $name"
+  ;;
+import)
+  [ $# -eq 1 ] || {
+    usage >&2
+    exit 2
+  }
+  [ -f "$1" ] || {
+    echo "$self: $1 not found" >&2
+    exit 1
+  }
+  encrypt_env <"$1" || exit 1
+  echo "$self: imported $1 as $name" >&2
+  ;;
+edit)
+  if [ ! -f "$file" ]; then
+    printf 'PLACEHOLDER=change-me\n' | encrypt_env || exit 1
+  fi
+  SOPS_CONFIG=$config
+  export SOPS_CONFIG
+  exec sops "$@" "$file"
+  ;;
 esac
