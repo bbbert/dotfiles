@@ -1,0 +1,68 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+#
+# `prek install` adds the hook; `prek run --all-files` checks the whole tree.
+# Hook environments are downloaded and cached by prek on first use.
+
+[[repos]]
+repo = "https://github.com/pre-commit/pre-commit-hooks"
+rev = "v6.0.0"
+hooks = [
+  { id = "trailing-whitespace" },
+  { id = "end-of-file-fixer" },
+  { id = "check-merge-conflict" },
+  { id = "check-added-large-files" },
+  { id = "check-yaml" },
+  { id = "check-executables-have-shebangs" },
+  { id = "check-shebang-scripts-are-executable" },
+  # Chezmoi templates are not valid TOML until rendered.
+  { id = "check-toml", exclude = '\.tmpl$' },
+]
+
+# Shell scripts, including the extensionless dotfiles and `bin/executable_*`.
+# zsh files are handled by the local hook below because shellcheck has no zsh
+# dialect. `shellcheck-py` bundles the binary, unlike the upstream hook, which
+# needs Docker.
+[[repos]]
+repo = "https://github.com/shellcheck-py/shellcheck-py"
+rev = "v0.11.0.1"
+hooks = [
+  {
+    id = "shellcheck",
+    types = ["text"],
+    files = '^(bin/executable_[^/]+|dot_(bash_profile|bashrc)|private_dot_config/shell/[^/]+\.sh|private_dot_config/shell/bash/[^/]+\.sh)$',
+    args = ["--shell=bash"],
+  },
+]
+
+[[repos]]
+repo = "https://github.com/JohnnyMorganz/StyLua"
+rev = "v2.6.0"
+hooks = [{ id = "stylua" }]
+
+[[repos]]
+repo = "https://github.com/rbubley/mirrors-prettier"
+rev = "v3.9.10"
+hooks = [{ id = "prettier", files = '\.md$' }]
+
+[[repos]]
+repo = "https://github.com/DavidAnson/markdownlint-cli2"
+rev = "v0.21.0"
+hooks = [{ id = "markdownlint-cli2", files = '\.md$' }]
+
+[[repos]]
+repo = "https://github.com/gitleaks/gitleaks"
+rev = "v8.24.2"
+hooks = [{ id = "gitleaks" }]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "zsh-syntax"
+name = "zsh syntax check"
+entry = "zsh -n"
+language = "system"
+types = ["text"]
+files = '^(dot_(zshenv|zprofile|zshrc)|private_dot_config/shell/[^/]+\.zsh|private_dot_config/shell/zsh/[^/]+\.zsh)$'

@@ -35,8 +35,20 @@ M.defaults = {
     "Toggle inlay hints",
     method = "textDocument/inlayHint",
   },
-  { "[d", function() vim.diagnostic.jump({ count = -1 }) end, "Previous diagnostic" },
-  { "]d", function() vim.diagnostic.jump({ count = 1 }) end, "Next diagnostic" },
+  {
+    "[d",
+    function()
+      vim.diagnostic.jump({ count = -1 })
+    end,
+    "Previous diagnostic",
+  },
+  {
+    "]d",
+    function()
+      vim.diagnostic.jump({ count = 1 })
+    end,
+    "Next diagnostic",
+  },
 }
 
 ---@type table<string, LspKeymap[]>

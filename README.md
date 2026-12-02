@@ -70,29 +70,29 @@ chezmoi.
 
 Commands:
 
-| Command | Purpose |
-| --- | --- |
-| `sops-env edit example` | Create or edit `example.env` |
-| `sops-env cat example` | Decrypt to stdout |
-| `sops-env run example tofu plan` | Run a command with the secrets in its environment |
-| `sops-env run example 'tofu plan'` | Run a shell string with the secrets in its environment |
-| `sops-env ls` | List environment names |
-| `sops-env path example` | Print the file path |
-| `sops-key import ~/.config/sops/age/keys.txt` | Import identities into the platform key store |
-| `sops-key ls` | List stored recipients |
-| `sops-key test <recipient>` | Verify a key lookup |
+| Command                                       | Purpose                                                |
+| --------------------------------------------- | ------------------------------------------------------ |
+| `sops-env edit example`                       | Create or edit `example.env`                           |
+| `sops-env cat example`                        | Decrypt to stdout                                      |
+| `sops-env run example tofu plan`              | Run a command with the secrets in its environment      |
+| `sops-env run example 'tofu plan'`            | Run a shell string with the secrets in its environment |
+| `sops-env ls`                                 | List environment names                                 |
+| `sops-env path example`                       | Print the file path                                    |
+| `sops-key import ~/.config/sops/age/keys.txt` | Import identities into the platform key store          |
+| `sops-key ls`                                 | List stored recipients                                 |
+| `sops-key test <recipient>`                   | Verify a key lookup                                    |
 
 Settings are environment variables. Export them from a machine-local shell
 file such as `~/.shellrc.local`, or from the service environment for
 non-interactive processes. The samples in `~/.config/shell/samples` show the
 shell form.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `SOPS_ENV_DIR` | `~/.secrets/env` | Base directory for environment files |
-| `SOPS_KEY_BACKEND` | by OS | `secret-tool` or `op` |
-| `SOPS_KEY_OP_VAULT` | `Private` | 1Password vault |
-| `SOPS_KEY_OP_FIELD` | `password` | 1Password field |
+| Variable            | Default          | Purpose                              |
+| ------------------- | ---------------- | ------------------------------------ |
+| `SOPS_ENV_DIR`      | `~/.secrets/env` | Base directory for environment files |
+| `SOPS_KEY_BACKEND`  | by OS            | `secret-tool` or `op`                |
+| `SOPS_KEY_OP_VAULT` | `Private`        | 1Password vault                      |
+| `SOPS_KEY_OP_FIELD` | `password`       | 1Password field                      |
 
 `~/.config/shell/env.sh` exports `SOPS_AGE_KEY_CMD` for shell sessions when
 `~/bin/sops-age-keychain` exists. Set a different value in a machine-local

@@ -79,7 +79,7 @@ _alert_last_command() {
     return
   fi
   local _h
-  _h="$(HISTTIMEFORMAT= builtin history 1 2>/dev/null)" || return 0
+  _h="$(HISTTIMEFORMAT='' builtin history 1 2>/dev/null)" || return 0
   _h="${_h#"${_h%%[![:space:]]*}"}"
   _h="${_h#*[0-9]  }"
   printf '%s\n' "$_h"

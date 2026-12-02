@@ -14,25 +14,19 @@ return {
       require("tinted-nvim").setup(opts)
 
       local function reload()
-        local ok, lines = pcall(
-          vim.fn.readfile,
-          vim.fn.expand("~/.local/share/tinted-theming/tinty/current_scheme")
-        )
+        local ok, lines = pcall(vim.fn.readfile, vim.fn.expand("~/.local/share/tinted-theming/tinty/current_scheme"))
         local name = ok and lines[1] and vim.fn.trim(lines[1]) or ""
         if name ~= "" and name ~= vim.g.colors_name then
           pcall(require("tinted-nvim").load, name)
         end
       end
 
-      vim.api.nvim_create_autocmd(
-        { "FocusGained", "TermLeave", "CursorHold", "CursorHoldI" },
-        {
-          group = vim.api.nvim_create_augroup("tinted_nvim_reload", { clear = true }),
-          callback = function()
-            vim.schedule(reload)
-          end,
-        }
-      )
+      vim.api.nvim_create_autocmd({ "FocusGained", "TermLeave", "CursorHold", "CursorHoldI" }, {
+        group = vim.api.nvim_create_augroup("tinted_nvim_reload", { clear = true }),
+        callback = function()
+          vim.schedule(reload)
+        end,
+      })
     end,
   },
 }

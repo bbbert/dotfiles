@@ -1,0 +1,7 @@
+# shellcheck reads this for every run (`prek run shellcheck`).
+#
+# These dotfiles are sourced at runtime from paths that only exist on the
+# target machine, and the sourced files communicate through unprefixed
+# variables (THEME_*, SHELL_GRC_*) rather than passing arguments. The checks
+# below flag that layout, not real problems.
+disable=SC1090,SC1091,SC2034,SC2153,SC2262,SC2263

@@ -31,14 +31,18 @@ function M.setup()
 
   vim.api.nvim_create_autocmd("LspAttach", {
     group = group,
-    callback = function(args) apply(args.buf) end,
+    callback = function(args)
+      apply(args.buf)
+    end,
   })
   -- A detached client is still listed during LspDetach, so defer the recompute
   -- until it is gone. Otherwise the maps it supported are not removed.
   vim.api.nvim_create_autocmd("LspDetach", {
     group = group,
     callback = function(args)
-      vim.schedule(function() apply(args.buf) end)
+      vim.schedule(function()
+        apply(args.buf)
+      end)
     end,
   })
 end

@@ -28,10 +28,11 @@ prompt_git_gitstatus() {
   gitstatus_query || return
   [ "$VCS_STATUS_RESULT" == ok-sync ] || return
 
-  local      clean=$(_theme_fg "$THEME_GIT_CLEAN")
-  local  untracked=$(_theme_fg "$THEME_GIT_UNTRACKED")
-  local   modified=$(_theme_fg "$THEME_GIT_MODIFIED")
-  local conflicted=$(_theme_fg "$THEME_GIT_CONFLICTED")
+  local clean untracked modified conflicted
+  clean=$(_theme_fg "$THEME_GIT_CLEAN")
+  untracked=$(_theme_fg "$THEME_GIT_UNTRACKED")
+  modified=$(_theme_fg "$THEME_GIT_MODIFIED")
+  conflicted=$(_theme_fg "$THEME_GIT_CONFLICTED")
 
   local p="${1}"
 
@@ -103,12 +104,10 @@ bold=$'\e[1m'
 reset=$'\e(B\e[m'
 
 _prompt_load_colors() {
-  black=$(_theme_fg "$THEME_BLACK")
   blue=$(_theme_fg "$THEME_BLUE")
   cyan=$(_theme_fg "$THEME_CYAN")
   green=$(_theme_fg "$THEME_GREEN")
   orange=$(_theme_fg "$THEME_ORANGE")
-  purple=$(_theme_fg "$THEME_PURPLE")
   red=$(_theme_fg "$THEME_RED")
   violet=$(_theme_fg "$THEME_VIOLET")
   white=$(_theme_fg "$THEME_WHITE")

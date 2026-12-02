@@ -19,8 +19,20 @@ return {
       { "<leader>rL", "<cmd>Review list<cr>", desc = "Review: list comments" },
       { "<leader>rS", "<cmd>Review sidekick<cr>", desc = "Review: send to sidekick" },
       { "<leader>rC", "<cmd>Review clear<cr>", desc = "Review: clear comments" },
-      { "]n", function() require("review.comments").goto_next() end, desc = "Review: next comment" },
-      { "[n", function() require("review.comments").goto_prev() end, desc = "Review: previous comment" },
+      {
+        "]n",
+        function()
+          require("review.comments").goto_next()
+        end,
+        desc = "Review: next comment",
+      },
+      {
+        "[n",
+        function()
+          require("review.comments").goto_prev()
+        end,
+        desc = "Review: previous comment",
+      },
     },
     opts = {
       codediff = { readonly = false },
