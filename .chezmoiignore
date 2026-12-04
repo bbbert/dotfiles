@@ -1,5 +1,8 @@
 README.md
 
+# Repository tooling, not dotfiles. prek reads this from the source directory.
+prek.toml
+
 # Machine-local shell files are deliberately unmanaged. Samples live in
 # ~/.config/shell/samples.
 .bashrc.local
