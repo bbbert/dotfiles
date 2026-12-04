@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+# Clean up local branches in a git repository.
+#
+# Fetches and prunes `origin` when that remote exists, deletes local branches
+# whose upstream has disappeared, and offers to delete each remaining local
+# branch that has no origin counterpart and is not checked out. Finally prunes
+# stale worktree metadata and runs `git gc`.
+#
+# Run `git-clean --help` for usage.
+set -eu
+
+self=git-clean
+prompt_mode=auto
+run_gc=1
+dry_run=0
+status=0
+
+usage() {
+    cat <<EOF
+usage: $self [options]
+
+Fetch and prune 'origin' when it exists, delete local branches whose upstream
+has been deleted, then offer to delete each remaining local branch that has no
+origin counterpart and is not checked out. Finally run 'git worktree prune' and
+'git gc'.
+
+options:
+  -n, --no-prompt   list remaining branches but do not delete them
+  -y, --yes         delete all remaining branches without prompting
+      --dry-run     show what would happen without changing anything
+      --no-gc       skip the final worktree prune and gc
+  -h, --help        show this help
+
+Without -n or -y, each remaining branch is prompted for individually. When
+stdin is not a terminal, the default is the same as --no-prompt.
+EOF
+}
+
+die() {
+    printf '%s: %s\n' "$self" "$*" >&2
+    exit 1
+}
+
+warn() {
+    printf '%s: warning: %s\n' "$self" "$*" >&2
+    status=1
+}
+
+while [ $# -gt 0 ]; do
+    case $1 in
+    -n | --no-prompt) prompt_mode=never ;;
+    -y | --yes) prompt_mode=always ;;
+    --dry-run) dry_run=1 ;;
+    --no-gc) run_gc=0 ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    *)
+        usage >&2
+        die "unknown option: $1"
+        ;;
+    esac
+    shift
+done
+
+git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+
+# Branches checked out in any worktree must never be deleted.
+checked_out=$(
+    {
+        git branch --show-current 2>/dev/null || true
+        git worktree list --porcelain 2>/dev/null |
+            sed -n 's|^branch refs/heads/||p'
+    } | sed '/^$/d' | sort -u
+)
+
+is_checked_out() {
+    [ -n "$checked_out" ] && grep -Fxq -- "$1" <<<"$checked_out"
+}
+
+in_list() {
+    [ -n "$2" ] && grep -Fxq -- "$1" <<<"$2"
+}
+
+has_origin_branch() {
+    git show-ref --verify --quiet "refs/remotes/origin/$1"
+}
+
+has_upstream() {
+    [ -n "$(git for-each-ref --format='%(upstream:short)' "refs/heads/$1")" ]
+}
+
+can_auto_delete=1
+fetch_failed=0
+if git remote 2>/dev/null | grep -qx origin; then
+    if [ "$dry_run" -eq 1 ]; then
+        echo "$self: would fetch and prune origin"
+    else
+        echo "$self: fetching and pruning origin"
+        if ! git fetch --prune origin; then
+            warn "fetching origin failed; leaving branches with gone upstreams alone"
+            can_auto_delete=0
+            fetch_failed=1
+        fi
+    fi
+else
+    echo "$self: no origin remote; skipping fetch"
+fi
+
+gone=
+if [ "$can_auto_delete" -eq 1 ]; then
+    gone=$(
+        git for-each-ref \
+            --format='%(refname:short)%09%(upstream:short)%09%(upstream:track)' \
+            refs/heads |
+            while IFS=$'\t' read -r branch upstream track; do
+                [ -n "$upstream" ] || continue
+                case $track in
+                *'[gone]'*) printf '%s\n' "$branch" ;;
+                esac
+            done
+    )
+fi
+
+deleted=0
+delete_branch() {
+    branch=$1
+    reason=$2
+    if [ "$dry_run" -eq 1 ]; then
+        echo "$self: would delete branch $branch ($reason)"
+        return 0
+    fi
+    echo "$self: deleting branch $branch ($reason)"
+    if git branch -D -- "$branch"; then
+        deleted=$((deleted + 1))
+    else
+        warn "could not delete branch $branch"
+    fi
+}
+
+if [ -n "$gone" ]; then
+    while IFS= read -r branch; do
+        [ -n "$branch" ] || continue
+        if is_checked_out "$branch"; then
+            echo "$self: skipping checked-out branch $branch"
+            continue
+        fi
+        if has_origin_branch "$branch"; then
+            echo "$self: skipping branch $branch (still exists on origin)"
+            continue
+        fi
+        delete_branch "$branch" "upstream gone"
+    done <<<"$gone"
+fi
+
+remaining=$(
+    git for-each-ref --format='%(refname:short)' refs/heads |
+        while IFS= read -r branch; do
+            [ -n "$branch" ] || continue
+            is_checked_out "$branch" && continue
+            has_origin_branch "$branch" && continue
+            if [ "$fetch_failed" -eq 1 ] && has_upstream "$branch"; then
+                continue
+            fi
+            in_list "$branch" "$gone" && continue
+            printf '%s\n' "$branch"
+        done
+)
+
+if [ -z "$remaining" ]; then
+    echo "$self: no other local branches to clean up"
+else
+    echo "$self: local branches not checked out:"
+    while IFS= read -r branch; do
+        [ -n "$branch" ] || continue
+        printf '  %s\n' "$branch"
+    done <<<"$remaining"
+
+    case $prompt_mode in
+    never)
+        echo "$self: leaving branches in place (--no-prompt)"
+        ;;
+    always)
+        while IFS= read -r branch; do
+            [ -n "$branch" ] || continue
+            delete_branch "$branch" "requested"
+        done <<<"$remaining"
+        ;;
+    auto)
+        if [ ! -t 0 ]; then
+            echo "$self: stdin is not a terminal; leaving branches in place"
+        else
+            while IFS= read -r branch; do
+                [ -n "$branch" ] || continue
+                printf "Delete branch '%s'? [y/N] " "$branch"
+                if IFS= read -r answer; then
+                    case $answer in
+                    [yY] | [yY][eE][sS]) delete_branch "$branch" "requested" ;;
+                    *) echo "$self: keeping branch $branch" ;;
+                    esac
+                else
+                    printf '\n'
+                    echo "$self: no input; leaving remaining branches in place"
+                    break
+                fi
+            done <<<"$remaining"
+        fi
+        ;;
+    esac
+fi
+
+if [ "$run_gc" -eq 1 ]; then
+    if [ "$dry_run" -eq 1 ]; then
+        echo "$self: would prune stale worktrees and run git gc"
+    else
+        echo "$self: pruning stale worktree metadata"
+        git worktree prune || warn "git worktree prune failed"
+        echo "$self: running git gc"
+        git gc --prune=now --quiet || warn "git gc failed"
+    fi
+else
+    echo "$self: skipping worktree prune and git gc (--no-gc)"
+fi
+
+if [ "$deleted" -gt 0 ]; then
+    printf '%s: deleted %d branch(es)\n' "$self" "$deleted"
+fi
+
+exit "$status"

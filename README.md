@@ -16,6 +16,8 @@ Personal dotfiles, powered by [chezmoi](https://github.com/twpayne/chezmoi).
   - Base16-generated `LS_COLORS`, with the Solarized-dark table as a fallback
     and GNU/Homebrew/BSD `ls` detection
 - Git configuration and aliases
+  - `git-clean` prunes branches with deleted upstreams and offers to remove
+    un-checked-out local branches that no longer exist on `origin`
 - SSH configuration
 - `tmux` configuration
 - [tinty](https://github.com/tinted-theming/tinty)-managed themes across kitty,
